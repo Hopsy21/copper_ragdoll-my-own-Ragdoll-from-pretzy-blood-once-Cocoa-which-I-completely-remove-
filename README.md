@@ -73,4 +73,5 @@ APK vytvoříš přes *Project → Export → Android*. Funguje na 64bitových t
 - **3D model Copper:** 457R4L_xX (Sketchfab), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), upravený pro hru
 - **Hlasy:** ElevenLabs
 - **Písmo Baloo 2:** licence SIL OFL, text je v `assets/fonts/OFL_Baloo2.txt`
+- **Většina ikon:** Noto Color Emoji (Google), licence SIL OFL
 - **Programování:** s pomocí Claude Code
