@@ -7,7 +7,7 @@
 Neoficiální fanouškovská ragdoll hra s Copperem z Pretty Blood pro Android.
 Můžeš se o něj starat, nebo ho pořádně potrápit.
 
-**Verze 1.0 · Godot 4.3 · Android · čeština**
+**Verze 1.0.1 · Godot 4.3 · Android · čeština**
 
 </div>
 
@@ -20,18 +20,39 @@ Můžeš se o něj starat, nebo ho pořádně potrápit.
 
 ## Kdo je Copper
 
-Copper je malý oranžový tvor s velkýma ušima a ocáskem ve tvaru blesku. Umí elektřinu, ale nejradši by se k někomu přitulil.
+Copper je malý oranžový Malino s velkýma ušima a ocáskem ve tvaru blesku. Pochází z animované série **Pretty Blood**. Umí vyrábět elektřinu, ale ublížit někomu je to poslední, co by chtěl.
 
-Pochází z animované série **Pretty Blood**, z příběhu **Red Snow**, kde zemřel. V téhle hře žije dál, ale všechno si nese s sebou:
+- **Je pacifista.** I vražedkyni Rinny chtěl radši předat policii než zabít.
+- **Pomáhá ostatním.** Osvobodil Luny, kterou Rinny věznila.
+- **Bojí se být sám.** V téhle hře je k hráči hodně připoutaný a říká mu Hoppy_Hopsy21: *„Jsi jediný, komu věřím.“*
+- **Není ale svatý.** Občas zanadává, neposlechne nebo tě kopne elektřinou.
 
-- **Bojí se být sám.** K hráči je hodně připoutaný a každá rána od něj ho bolí dvakrát.
-- **Věří jen jednomu člověku.** Hráči říká Hoppy_Hopsy21: *„Jsi jediný, komu věřím.“*
-- **Nejhorší je pro něj brokovnice.** *„Ne! Vím, co mi udělala… prosím, ne zase!“*
-- **Není jen hodný.** Občas zanadává, neposlechne nebo tě ze srandy kopne elektřinou.
+<details>
+<summary><b>Co se mu stalo v Red Snow</b> (spoiler, smutné a drsné)</summary>
 
-**Muž** je hlas hráče. Naštvaně komentuje, co Copperovi děláš, a jeho hlas je inspirovaný Rinny, která je v Red Snow vrah.
+<br>
 
-Jestli bude Copperovi u tebe líp, nebo hůř, je na tobě.
+Copper byl mezi těmi, kdo v příběhu **Red Snow** čelili Rinny. Osvobozená Luny se Rinny mstila a Copper opakovaně protestoval, protože nechtěl další násilí. Rinny pak Luny zabila.
+
+V dílu *Shotgun Is Your Best Friend* se Copper a Bloon pokusili Rinny přemoct. V jejich zbrani ale už nebyly náboje a Copperův výboj omylem zasáhl Bloon. Rinny oba zneškodnila brokovnicí a nechala je udusit se sáčky na hlavě.
+
+Příběh je shrnutý podle fanouškovských wiki, takže se v detailech může lišit od originálu.
+
+</details>
+
+### Co si z toho nese do hry
+
+- **Brokovnice** je pro něj nejhorší: *„Ne! Vím, co mi udělala… prosím, ne zase!“*
+- **Sáček** ho vyděsí, sotva ho uvidí: *„Prosím… ne sáček… já se udusím!“*
+- **Muž**, hlas hráče, je inspirovaný právě Rinny.
+
+Tady ale Copper vždycky může začít znovu. Můžeš ho ošetřit, nakrmit a pohladit.
+
+## Proč hra vznikla
+
+Chtěl jsem mít vlastní **antistresovou hru** s brutálními mechanikami, kde můžu ze sebe dostat napětí a nikomu tím neublížit.
+
+Mohl jsem si vybrat obyčejného panáka. Vybíral jsem ale mezi postavami, které miluju, a zvolil jsem tu, na kterou jsem hodně citlivý. Proto Copper mluví, bojí se a prosí. Není to jen terč a není jedno, co mu uděláš.
 
 ## Co ve hře je
 

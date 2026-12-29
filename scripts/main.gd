@@ -1793,7 +1793,7 @@ func _build_menu() -> void:
 	set_row.call("Místnost", ["Chata", "Mučírna"], func(): return 1 if room == 2 else 0, _pick_room)
 	set_row.call("Grafika", GFX_NAMES, func(): return gfx, func(i: int): gfx = i; _apply_gfx(); _save())
 	set_row.call("Hlas", ["Zapnutý", "Vypnutý"], func(): return 0 if copper.voice_on else 1, func(i: int): copper.voice_on = i == 0; copper.stop_voice())
-	var cr := Label.new(); cr.text = "Model Copper: 457R4L_xX (Sketchfab, CC BY 4.0) · hlasy: ElevenLabs · písmo: Baloo 2 (OFL)"; cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 14); cr.add_theme_color_override("font_color", Color(C_INK, 0.55)); v.add_child(cr)
+	var cr := Label.new(); cr.text = "Model Copper: 457R4L_xX (Sketchfab, CC BY 4.0) · hlasy: ElevenLabs · písmo: Baloo 2 (OFL)\nCopper pochází z Pretty Blood od LittleCuteCorpse · neoficiální fanouškovská hra"; cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 14); cr.add_theme_color_override("font_color", Color(C_INK, 0.55)); v.add_child(cr)
 	logo.pivot_offset = Vector2(360, 100); logo.scale = Vector2(0.8, 0.8); logo.modulate.a = 0.0; var tw := logo.create_tween().set_parallel(); tw.tween_property(logo, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(logo, "modulate:a", 1.0, 0.25)
 	copper.walk_on = false; (ui.get_child(0) as Control).visible = false
 
