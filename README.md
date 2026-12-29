@@ -1,0 +1,1 @@
+# copper_ragdoll-my-own-Ragdoll-from-pretzy-blood-once-Cocoa-which-I-completely-remove-
