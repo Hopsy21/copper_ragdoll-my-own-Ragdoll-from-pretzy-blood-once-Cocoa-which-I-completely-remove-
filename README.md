@@ -4,7 +4,8 @@
 
 # Copper Ragdoll
 
-Kreslená ragdoll hra s Copperem pro Android. Můžeš se o něj starat, nebo ho pořádně potrápit.
+Neoficiální fanouškovská ragdoll hra s Copperem z Pretty Blood pro Android.
+Můžeš se o něj starat, nebo ho pořádně potrápit.
 
 **Verze 1.0 · Godot 4.3 · Android · čeština**
 
@@ -16,6 +17,21 @@ Kreslená ragdoll hra s Copperem pro Android. Můžeš se o něj starat, nebo ho
 | Menu | Chata | Mučírna | Kuchyně |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/menu.jpg" width="200" alt="Hlavní menu"> | <img src="docs/chata.jpg" width="200" alt="Copper v chatě"> | <img src="docs/mucirna.jpg" width="200" alt="Copper v mučírně"> | <img src="docs/kuchyne.jpg" width="200" alt="Kuchyně"> |
+
+## Kdo je Copper
+
+Copper je malý oranžový tvor s velkýma ušima a ocáskem ve tvaru blesku. Umí elektřinu, ale nejradši by se k někomu přitulil.
+
+Pochází z animované série **Pretty Blood**, z příběhu **Red Snow**, kde zemřel. V téhle hře žije dál, ale všechno si nese s sebou:
+
+- **Bojí se být sám.** K hráči je hodně připoutaný a každá rána od něj ho bolí dvakrát.
+- **Věří jen jednomu člověku.** Hráči říká Hoppy_Hopsy21: *„Jsi jediný, komu věřím.“*
+- **Nejhorší je pro něj brokovnice.** *„Ne! Vím, co mi udělala… prosím, ne zase!“*
+- **Není jen hodný.** Občas zanadává, neposlechne nebo tě ze srandy kopne elektřinou.
+
+**Muž** je hlas hráče. Naštvaně komentuje, co Copperovi děláš, a jeho hlas je inspirovaný Rinny, která je v Red Snow vrah.
+
+Jestli bude Copperovi u tebe líp, nebo hůř, je na tobě.
 
 ## Co ve hře je
 
@@ -69,9 +85,12 @@ APK vytvoříš přes *Project → Export → Android*. Funguje na 64bitových t
 
 ## Autoři a licence
 
-- **Hra a postava Copper:** Hopsy21
+- **Hra a tahle podoba Coppera:** Hopsy21
+- **Pretty Blood a původní postavy:** LittleCuteCorpse (na YouTube Little Deadly Thing)
 - **3D model Copper:** 457R4L_xX (Sketchfab), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), upravený pro hru
 - **Hlasy:** ElevenLabs
 - **Písmo Baloo 2:** licence SIL OFL, text je v `assets/fonts/OFL_Baloo2.txt`
 - **Většina ikon:** Noto Color Emoji (Google), licence SIL OFL
 - **Programování:** s pomocí Claude Code
+
+Tohle je neoficiální fanouškovský projekt. S autorem Pretty Blood není nijak spojený a autor ho neschválil.
