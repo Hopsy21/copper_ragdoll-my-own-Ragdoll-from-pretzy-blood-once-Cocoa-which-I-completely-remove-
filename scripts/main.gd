@@ -935,7 +935,7 @@ func _gut_talk(dt: float) -> void :
 
 	if copper == null or copper.S.dead or copper.S.faintT > 0: return
 	var p = null; var rope: = false
-	if held_rope != null and is_instance_valid(held_rope): p = held_rope.target;rope = true
+	if held_rope != null and held_rope.get("kind", "") == "guts" and held_rope.has("target"): p = held_rope.target;rope = true
 	elif held_piece and is_instance_valid(held_piece):
 		var nm: String = str(held_piece.get_meta("name", ""))
 		var ingr: Array = held_piece.get_meta("ingr", [])
@@ -1337,7 +1337,8 @@ var ropes: Array = []
 const GUT_L: = 0.05
 const GUT_R: = 0.021
 func spawn_guts(anchor_parent: Node3D, point: Vector3, out_dir: Vector3, count: = 14) -> void :
-	spawn_rope(anchor_parent, point, out_dir, count, GUT_L, GUT_R, [_gut_mat(Color("f28aa6")), _gut_mat(Color("e46f93"))], null)
+	var r: Dictionary = spawn_rope(anchor_parent, point, out_dir, count, GUT_L, GUT_R, [_gut_mat(Color("f28aa6")), _gut_mat(Color("e46f93"))], null)
+	r.kind = "guts"
 	spray(point, out_dir, 35, "blood", 2.0, 0.016)
 	sfx("squish", 3)
 
