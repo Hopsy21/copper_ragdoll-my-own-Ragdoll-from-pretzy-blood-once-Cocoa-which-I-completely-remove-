@@ -867,7 +867,7 @@ func puddle_pee(pos: Vector3) -> Decal:
 	return d
 
 func _physics_process(dt: float) -> void :
-	_physics_process_rockets(dt);_physics_process_radiation(dt);_physics_process_ropes(dt);_physics_process_mincer(dt);_eat_pieces(dt);_process_clones();_process_basket();_process_autoeat(dt);_process_rage(dt);_process_water(dt)
+	_physics_process_rockets(dt);_physics_process_radiation(dt);_physics_process_ropes(dt);_physics_process_mincer(dt);_eat_pieces(dt);_process_clones(dt);_process_basket();_process_autoeat(dt);_process_rage(dt);_process_water(dt)
 	ropes = ropes.filter( func(x): return x.pts.size() >= 2)
 
 	var counts: = {blood = 0, vomit = 0, chunk = 0, flesh = 0, tear = 0, spark = 0, smoke = 0, fire = 0, rad = 0, acid = 0, mince = 0, pee = 0, fur = 0}
@@ -1700,13 +1700,89 @@ func _spawn_clone(pos: Vector2) -> void :
 	sfx("pop", -4);msg("Kopie Coppera! Zabij, rozemel a nakrm s ní Coppera…")
 	if not copper.S.dead: copper._speak("Co to bylo?!", "scared", "n_what");copper.S.fear = max(copper.S.fear, 60.0)
 
-func _process_clones() -> void :
+func _copy_state(o) -> String:
+	if o.S.dead: return "dead"
+	if o.guts_out > 0 or o.belly_hole != null: return "guts"
+	if o.S.knockT > 0.3 or o.S.fell or (o.S.ragdoll and not o.S.held): return "fall"
+	if o.S.cryT > 0.8: return "cry"
+	if o.S.pain > 50.0: return "hurt"
+	return ""
+
+func _process_clones(dt: float = 0.016) -> void :
 	for cl in clones:
 		if is_instance_valid(cl) and cl.S.dead and not cl.has_meta("counted"):
 			cl.set_meta("counted", true);copper.stats.clone_killed = true;msg("Kopie je mrtvá…")
-			if not copper.S.dead and copper.rage_t <= 0:
-				copper.S.fear = 100.0;copper.S.cryT = 6.0
-				copper._speak("Néé! Pomoc!", "scared", "n_help")
+	# Kopie reagují na sebe navzájem (i originál na kopii a kopie na originál).
+	var chars: Array = []
+	for ch in [copper] + clones:
+		if is_instance_valid(ch) and not ch.minced: chars.append(ch)
+	if chars.size() < 2: return
+	for ob in chars:
+		var cd: float = maxf(0.0, ob.get_meta("react_cd", 0.0) - dt);ob.set_meta("react_cd", cd)
+		var comfort_t: float = maxf(0.0, ob.get_meta("comfort_t", 0.0) - dt);ob.set_meta("comfort_t", comfort_t)
+		if comfort_t <= 0.0 and ob.rage_t <= 0.0 and ob.get_meta("comforting", false):
+			ob.set_meta("comforting", false);ob.chase_on = false
+		if ob.S.dead or ob.rage_t > 0.0 or ob.S.held or ob.S.ragdoll or ob.S.faintT > 0.0: continue
+		# Nejbližší jiný Copper v dosahu, který se mu právě něco děje.
+		var best = null;var best_state: = "";var best_d: = 2.6
+		for o in chars:
+			if o == ob: continue
+			var st: String = _copy_state(o)
+			if st == "": continue
+			var d: float = ob.hips_pos().distance_to(o.hips_pos())
+			if d < best_d: best_d = d;best = o;best_state = st
+		if best == null:
+			# Nikdo poblíž nemá střeva venku: úhyb před nimi odezní
+			# (u originálu jen když mu hráč zrovna nedrží střeva před obličejem).
+			if ob.is_clone or (held_rope == null and held_piece == null):
+				ob.gut_dodge_w = lerpf(ob.gut_dodge_w, 0.0, 1.0 - exp(-5.0 * dt))
+			continue
+		var tp: Vector3 = best.hips_pos()
+		# Dívá se na něj (oči i hlava přes attention/noise).
+		ob.noise_p = tp + Vector3.UP * 0.25;ob.noise_t = maxf(ob.noise_t, 1.2)
+		# Průběžné reakce každý snímek.
+		if best_state == "guts":
+			ob.gut_threat_pos = tp
+			ob.gut_dodge_w = lerpf(ob.gut_dodge_w, 0.85, 1.0 - exp(-8.0 * dt))
+			ob.guard_t = maxf(ob.guard_t, 1.0);ob.S.fear = maxf(ob.S.fear, 85.0)
+		elif best_state in ["cry", "fall"] and best_d > 0.55:
+			# Jde k němu utěšit / pomoct mu vstát.
+			ob.set_meta("comfort_t", 2.5);ob.set_meta("comforting", true)
+			ob.chase_on = true;ob.chase = Vector3(tp.x, 0, tp.z)
+		if best_state == "cry" and best_d <= 0.85:
+			# Už je u něj: utěšuje, pláč i strach pomalu ustupují.
+			best.S.cryT = maxf(0.0, best.S.cryT - dt * 0.6)
+			best.S.fear = maxf(0.0, best.S.fear - dt * 8.0)
+			ob.happy_t = maxf(ob.happy_t, 0.5)
+		# Jednorázová reakce (hláška, leknutí) s cooldownem na stejný stav.
+		var key: String = "%d:%s" % [best.get_instance_id(), best_state]
+		if cd > 0.0 and ob.get_meta("react_key", "") == key: continue
+		ob.set_meta("react_key", key)
+		match best_state:
+			"fall":
+				ob.set_meta("react_cd", 6.0);ob.startle_t = 0.45;ob.S.blinkT = 0.16
+				ob.S.fear = maxf(ob.S.fear, 55.0)
+				ob._speak("Pozor! Jsi v pořádku?!", "scared", "n_what")
+				msg("Kopie se lekla pádu druhé kopie…")
+			"cry":
+				ob.set_meta("react_cd", 7.0)
+				ob._speak("Neplač… mám tě rád, jsem tady s tebou.", "idle")
+				msg("Kopie utěšuje plačící kopii…")
+			"guts":
+				ob.set_meta("react_cd", 7.0);ob.startle_t = 0.45
+				ob.S.fear = 100.0;ob.S.cryT = maxf(ob.S.cryT, 5.0)
+				ob._speak("Ne! Tvoje střeva… bojím se!", "scared")
+				msg("Kopie uhýbá před střevy druhé kopie…")
+			"hurt":
+				ob.set_meta("react_cd", 7.0)
+				ob.S.fear = maxf(ob.S.fear, 65.0);ob.S.cryT = maxf(ob.S.cryT, 2.5)
+				ob._speak("Au… to bolí i mě, prosím přestaň…", "scared")
+				msg("Kopie cítí bolest druhé kopie…")
+			"dead":
+				ob.set_meta("react_cd", 14.0);ob.startle_t = 0.5
+				ob.S.fear = 100.0;ob.S.cryT = maxf(ob.S.cryT, 6.0)
+				ob._speak("Néé! Pomoc! On… on se nehýbe…", "scared", "n_help")
+				msg("Kopie pláče nad mrtvou kopií…")
 
 func _hit_clone(rb: RigidBody3D, at: Vector3, dir: Vector3, power: float) -> void :
 	var dmg: float = {hammer = 2.0, fist = 0.6, shotgun = 1.0, pistol = 1.4, axe = 2.0, knife = 0.8, akm = 0.7, grinder = 0.5}.get(tool, 1.0) * power
