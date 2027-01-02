@@ -687,6 +687,8 @@ func _punch_fx(b: int, point: Vector3, dir: Vector3, heavy: bool, power: float) 
 	S.cryT = maxf(S.cryT, 3.0 + k)
 
 var guard_t := 0.0
+var gut_dodge_w := 0.0  # 0..1 uhýbání od střev před obličejem
+var gut_threat_pos := Vector3.ZERO
 # ---------- rozpouštěcí injekce ----------
 var melt := 0.0
 var melting := false
@@ -1478,6 +1480,15 @@ func _pose(dt: float) -> Dictionary:
 		if S.vomitT <= 0 and S.hitT <= 0.12 and breakdown_n <= 0 and lead_side == "": _pose_hurt(P)
 		if COPPER and hurt_spot_t <= 0 and S.vomitT <= 0 and S.hitT <= 0 and lead_side == "" and not S.dead and not tied and not caged and kneel < 0.05 and not has_meta("surgery") and eat_floor_t <= 0 and rage_t <= 0 and move_w < 0.1: _pose_idle_touch(P, dt)
 	if move_w < 0.6: _pose_look(P)
+	if gut_dodge_w > 0.01 and not S.dead:
+		# uhýbá hlavou i trupem pryč od střev, kryje si obličej packami
+		var w := gut_dodge_w
+		var local: Vector3 = global_basis.inverse() * (gut_threat_pos - global_position)
+		var side := signf(local.x) if absf(local.x) > 0.03 else 1.0
+		P[BN.head] = Vector3(0.38 * w, -side * 0.95 * w, side * 0.38 * w)
+		P[BN.spine] = Vector3(0.34 * w, -side * 0.35 * w, side * 0.22 * w)
+		P[BN.armR] = Vector3(1.15, 0, -0.45); P[BN.armL] = Vector3(1.15, 0, 0.45)
+		if BN.has("foreR"): P[BN.foreR] = Vector3(1.25, 0, 0); P[BN.foreL] = Vector3(1.25, 0, 0)
 	if has_meta("dbgP"):
 		var dp: Dictionary = get_meta("dbgP")
 		for k in dp: P[BN[k]] = dp[k]
@@ -1715,6 +1726,12 @@ func _move(dt: float) -> void:
 	if lead_side != "" and (S.ragdoll or S.dead or is_severed(BN["fore" + lead_side])): lead_side = ""
 	var can: bool = walk_on and S.vomitT <= 0 and S.dizzyT <= 0 and (S.walkPause <= 0 or chase_on or food_on or lead_side != "")
 	var want := 0.0
+	if gut_dodge_w > 0.25 and not S.dead and not tied and not caged and not has_meta("surgery"):
+		can = true
+		var away: Vector3 = global_position - gut_threat_pos; away.y = 0
+		if away.length() < 0.05: away = -global_basis.z
+		walk.target = Vector3(clamp(global_position.x + away.normalized().x * 1.4, -2.2, 2.2), 0, clamp(global_position.z + away.normalized().z * 1.4, -2.2, 1.7))
+		walk.wait = 0.6
 	var hopping: bool = S.limp != "" and S.limp_depth == 0
 	var bl := blind()
 	if bl == 2 and not S.dead:
@@ -1762,6 +1779,7 @@ func _move(dt: float) -> void:
 	elif S.walkPause > 0 and bl < 2:
 		var c: Vector3 = get_viewport().get_camera_3d().global_position - global_position
 		rotation.y += wrapf(atan2(c.x, c.z) - rotation.y, -PI, PI) * min(1.0, 3.0 * dt)
+	if gut_dodge_w > 0.25 and can: want = maxf(want, 0.95 * gut_dodge_w)
 	walk.speed = lerpf(walk.speed, want, 1.0 - exp(-(3.2 if want > walk.speed else 5.5) * dt))
 	# délka kroku roste s rychlostí, takže nohy nekloužou
 	if walk.speed > 0.02: walk.phase += walk.speed * dt * (14.0 if S.limp != "" else PI / lerpf(0.21, 0.34, smoothstep(0.2, 1.1, walk.speed)))

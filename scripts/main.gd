@@ -862,21 +862,33 @@ func _physics_process(dt: float) -> void:
 		old.queue_free()
 
 func _gut_talk(dt: float) -> void:
-	# hráč drží jeho střevo / orgán: všímá si toho, u obličeje to nesnese
+	# hráč drží jeho střevo / orgán: všímá si toho, u obličeje uhýbá pryč
 	if copper == null or copper.S.dead or copper.S.faintT > 0: return
 	var p = null; var rope := false
 	if held_rope != null and is_instance_valid(held_rope): p = held_rope.target; rope = true
-	elif held_piece and is_instance_valid(held_piece) and held_piece.has_meta("organ"): p = held_piece.global_position
-	if p == null: gut_talk_t = minf(gut_talk_t, 0.6); return
+	elif held_piece and is_instance_valid(held_piece):
+		var nm: String = str(held_piece.get_meta("name", ""))
+		var ingr: Array = held_piece.get_meta("ingr", [])
+		if held_piece.has_meta("organ") or nm in ["střevo", "žaludek", "játra", "ledvina", "ledvinka", "srdce", "srdíčko", "plíce", "guts"] or "střevo" in ingr:
+			p = held_piece.global_position
 	var c = copper
+	if p == null:
+		gut_talk_t = minf(gut_talk_t, 0.6)
+		c.gut_dodge_w = lerpf(c.gut_dodge_w, 0.0, 1.0 - exp(-5.0 * dt))
+		return
 	if rope: c.S.pain = minf(110.0, c.S.pain + 6.0 * dt)
 	var hp: Vector3 = c.sk.global_transform * c.sk.get_bone_global_pose(c.BN.head).origin
 	gut_talk_t -= dt
-	if p.distance_to(hp) < 0.45:
-		c.S.fear = 100.0; c.S.cryT = maxf(c.S.cryT, 5.0); c.guard_t = maxf(c.guard_t, 1.0)
-		c.rotation.y = lerp_angle(c.rotation.y, atan2(hp.x - p.x, hp.z - p.z), 0.1)
-		if gut_talk_t <= 0: gut_talk_t = 3.0; c.say("face", true)
+	var dist: float = p.distance_to(hp)
+	if dist < 0.7:
+		var strength: float = smoothstep(0.7, 0.18, dist)
+		c.gut_threat_pos = p
+		c.gut_dodge_w = lerpf(c.gut_dodge_w, maxf(strength, 0.55), 1.0 - exp(-10.0 * dt))
+		c.S.fear = 100.0; c.S.cryT = maxf(c.S.cryT, 5.0); c.guard_t = maxf(c.guard_t, 1.2)
+		c.S.nausea = minf(100.0, c.S.nausea + 10.0 * dt)
+		if gut_talk_t <= 0: gut_talk_t = 3.0; c.say("face", true); sfx("squeak", -6, 1.3)
 	else:
+		c.gut_dodge_w = lerpf(c.gut_dodge_w, 0.0, 1.0 - exp(-5.0 * dt))
 		c.S.cryT = maxf(c.S.cryT, 3.0)
 		if gut_talk_t <= 0:
 			gut_talk_t = 4.5; c.say(["gut", "gut", "bcry", "bfear"][randi() % 4], true)
