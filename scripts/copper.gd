@@ -637,6 +637,7 @@ func which_eye(p: Vector3) -> int:
 
 var _no_marks: = false
 func hit(b: int, point: Vector3, normal: Vector3, dir: Vector3, tool: String, power: = 1.0) -> void :
+	var pain_before: float = S.pain
 	if COPPER and randf() < 0.6: pain_sound()
 	if sleeping and main.behavior: main.behavior.wake(self, true)
 	b = real_bone(b, point)
@@ -714,6 +715,10 @@ func hit(b: int, point: Vector3, normal: Vector3, dir: Vector3, tool: String, po
 				main.spray(point, dir, 40, "blood", 3.5, 0.02)
 				ragdoll_on()
 	S.pain = min(110.0, S.pain)
+	# Sdílená bolest: zásah bolí i všechny ostatní Coppery (i na maximu bolesti).
+	if main and main.has_method("_share_pain_amount"):
+		var dealt: float = {fist = 10.0, hammer = 22.0, knife = 15.0, axe = 30.0, pistol = 22.0 * power, shotgun = 22.0 * power}.get(tool, 10.0 * power)
+		main._share_pain_amount(self, maxf(S.pain - pain_before, dealt))
 	if S.dead: return
 	_no_marks = false
 	if eye >= 0 and (tool in ["knife", "axe", "pistol", "shotgun"] or (tool == "hammer" and (S.mono_l if eye == 0 else S.mono_r) and stats.get("hits", 0) > 1)):
