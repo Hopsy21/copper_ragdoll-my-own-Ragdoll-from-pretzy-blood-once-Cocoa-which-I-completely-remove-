@@ -1674,6 +1674,9 @@ func _treat(pos: Vector2) -> void :
 
 
 var clones: Array = []
+const MAX_CLONES: = 20
+const BANDAGE_CHANCE: = 0.25
+const CLEANER_CHANCE: = 0.35
 var held_who: Node
 func _who(c: Object) -> Node:
 	var n: Node = c as Node
@@ -1684,7 +1687,7 @@ func _who(c: Object) -> Node:
 
 func _spawn_clone(pos: Vector2) -> void :
 	clones = clones.filter( func(x): return is_instance_valid(x))
-	if clones.size() >= 2:
+	while clones.size() >= MAX_CLONES:
 		var old: Node = clones.pop_front();old.queue_free()
 	var r: = _ray(pos, 0.0, COL_FLOOR)
 	var at: Vector3 = r.position if not r.is_empty() else Vector3(0.5, 0, 0.2)
@@ -1694,6 +1697,7 @@ func _spawn_clone(pos: Vector2) -> void :
 		at = flat + cam.global_basis.x * Vector3(1, 0, 1) * 0.6
 	var cl: Node3D = copper.get_script().new()
 	cl.main = self;cl.is_clone = true
+	cl.set_meta("cleaner", randf() < CLEANER_CHANCE)
 	cl.position = at
 	add_child(cl);clones.append(cl)
 	cl.look_at(Vector3(cam.global_position.x, 0, cam.global_position.z), Vector3.UP, true)
@@ -1705,9 +1709,9 @@ func _copy_state(o) -> String:
 	if o.guts_out > 0 or o.belly_hole != null: return "guts"
 	if o.get_meta("acid_hit_t", 0.0) > 0.0: return "acid"
 	if o.get_meta("dog_attack_t", 0.0) > 0.0: return "dog"
+	if o.S.pain > 50.0 or o.wounds.size() > 0 or o.bleeders.size() > 0 or o.belly_cuts > 0 or o.stumps.size() > 0: return "hurt"
 	if o.S.knockT > 0.3 or o.S.fell or (o.S.ragdoll and not o.S.held): return "fall"
 	if o.S.cryT > 0.8: return "cry"
-	if o.S.pain > 50.0: return "hurt"
 	if o.poop_t > 0.0 or o.pee_t > 0.0: return "wc"
 	return ""
 
@@ -1789,6 +1793,71 @@ func _separate_coppers(chars: Array) -> void :
 				ch.global_position.x = clampf(ch.global_position.x, -2.5, 2.5)
 				ch.global_position.z = clampf(ch.global_position.z, -2.5, 2.0)
 
+
+# Nepořádek na zemi po Copperovi: louže (čůránky/zvratky/krev) a kusy
+# (hovínko/zvratky). Část Copperů (CLEANER_CHANCE) ho uklidí, ostatní
+# reagují znechuceně a couvá od něj.
+func _nearest_mess(ob) -> Array:
+	var best: Node3D = null;var best_d: = 2.6;var best_kind: = "";var is_pud: = false
+	for pd in puddles:
+		if not is_instance_valid(pd) or pd.has_meta("drunk"): continue
+		var d: float = ob.hips_pos().distance_to(pd.global_position)
+		if d < best_d: best_d = d;best = pd;best_kind = pd.get_meta("kind", "blood");is_pud = true
+	for rb in pieces:
+		if not is_instance_valid(rb) or rb == held_piece or rb.has_meta("barrel") or rb.has_meta("clone"): continue
+		var nm: String = rb.get_meta("name", "")
+		if nm not in ["hovínko", "zvratky"]: continue
+		if rb.global_position.y > 0.4: continue
+		var d2: float = ob.hips_pos().distance_to(rb.global_position)
+		if d2 < best_d: best_d = d2;best = rb;best_kind = nm;is_pud = false
+	if best == null: return []
+	return [best, best_d, best_kind, is_pud]
+
+func _react_mess(ob, dt: float) -> bool:
+	var m: Array = _nearest_mess(ob)
+	if m.is_empty(): return false
+	var target: Node3D = m[0];var d: float = m[1];var kind: String = m[2];var is_pud: bool = m[3]
+	var tp: Vector3 = target.global_position
+	if not ob.has_meta("cleaner"): ob.set_meta("cleaner", randf() < CLEANER_CHANCE)
+	var cleaner: bool = ob.get_meta("cleaner", false)
+	ob.noise_p = tp + Vector3.UP * 0.1;ob.noise_t = maxf(ob.noise_t, 1.0)
+	var key: String = "mess:%d" % target.get_instance_id()
+	var cd: float = ob.get_meta("react_cd", 0.0)
+	if cleaner:
+		# Uklízeč jde k nepořádku a uklidí ho (shýbá se jako při jedení ze země).
+		ob.set_meta("comfort_t", 2.5);ob.set_meta("comforting", true)
+		if d > 0.55:
+			ob.chase_on = true;ob.chase = Vector3(tp.x, 0, tp.z)
+		else:
+			ob.chase_on = false;ob.eat_floor_t = maxf(ob.eat_floor_t, 0.9)
+			var ct: float = ob.get_meta("clean_t", 0.0) + dt;ob.set_meta("clean_t", ct)
+			if is_pud:
+				var pd: Decal = target
+				pd.size *= maxf(0.0, 1.0 - dt * 1.8)
+				if pd.size.x < 0.06:
+					pd.set_meta("drunk", true);puddles.erase(pd);pd.queue_free();ob.set_meta("clean_t", 0.0)
+					msg("Kopie uklidila nepořádek ze země…")
+			elif ct > 1.2:
+				pieces.erase(target);_vanish(target as RigidBody3D);ob.set_meta("clean_t", 0.0)
+				msg("Kopie uklidila nepořádek ze země…")
+		if cd <= 0.0 or ob.get_meta("react_key", "") != key:
+			ob.set_meta("react_key", key);ob.set_meta("react_cd", 8.0)
+			ob._speak("Počkej, uklidím to…", "idle")
+	else:
+		# Ostatní: znechucení, dívá se pryč a couvá.
+		ob.S.fear = maxf(ob.S.fear, 35.0)
+		var away: Vector3 = ob.hips_pos() - tp;away.y = 0
+		if away.length() < 0.01: away = Vector3.RIGHT
+		ob.noise_p = ob.hips_pos() + away.normalized() * 2.0 + Vector3.UP * 0.25;ob.noise_t = maxf(ob.noise_t, 1.0)
+		if d < 1.1:
+			ob.set_meta("comfort_t", 1.5);ob.set_meta("comforting", true)
+			ob.chase_on = true;ob.chase = ob.global_position + away.normalized() * 0.8
+		if cd <= 0.0 or ob.get_meta("react_key", "") != key:
+			ob.set_meta("react_key", key);ob.set_meta("react_cd", 8.0);ob.S.blinkT = 0.16
+			ob._speak("Fuj! Co to je na zemi?!", "scared")
+			msg("Kopie reaguje na nepořádek na zemi…")
+	return true
+
 func _process_clones(dt: float = 0.016) -> void :
 	for cl in clones:
 		if is_instance_valid(cl) and cl.S.dead and not cl.has_meta("counted"):
@@ -1817,6 +1886,8 @@ func _process_clones(dt: float = 0.016) -> void :
 			var d: float = ob.hips_pos().distance_to(o.hips_pos())
 			if d < best_d: best_d = d;best = o;best_state = st
 		if best == null:
+			# Reakce na nepořádek na zemi (louže, hovínko, zvratky).
+			if _react_mess(ob, dt): continue
 			# Nikdo poblíž nemá střeva venku: úhyb před nimi odezní
 			# (u originálu jen když mu hráč zrovna nedrží střeva před obličejem).
 			if ob.is_clone or (held_rope == null and held_piece == null):
@@ -1864,6 +1935,32 @@ func _process_clones(dt: float = 0.016) -> void :
 			best.S.cryT = maxf(0.0, best.S.cryT - dt * 0.6)
 			best.S.fear = maxf(0.0, best.S.fear - dt * 8.0)
 			ob.happy_t = maxf(ob.happy_t, 0.5)
+		if best_state == "hurt":
+			# Zraněný Copper: kopie jsou vyděšené, jdou k němu a utěšují ho.
+			ob.S.fear = maxf(ob.S.fear, 70.0);ob.guard_t = maxf(ob.guard_t, 1.0)
+			var hkey: String = "hurt:%d" % best.get_instance_id()
+			if ob.get_meta("bandage_key", "") != hkey:
+				ob.set_meta("bandage_key", hkey)
+				# Jen menší procento kopií mu dá na zranění obvaz.
+				ob.set_meta("will_bandage", randf() < ob.get_meta("bandage_chance", BANDAGE_CHANCE))
+			if best_d > 0.55:
+				ob.set_meta("comfort_t", 2.5);ob.set_meta("comforting", true)
+				ob.chase_on = true;ob.chase = Vector3(tp.x, 0, tp.z)
+			else:
+				# U něj: utěšuje, strach i pláč zraněného ustupují.
+				best.S.cryT = maxf(0.0, best.S.cryT - dt * 0.8)
+				best.S.fear = maxf(0.0, best.S.fear - dt * 10.0)
+				ob.happy_t = maxf(ob.happy_t, 0.5)
+				if ob.get_meta("will_bandage", false) and ob.get_meta("bandage_cd", 0.0) <= 0.0:
+					ob.set_meta("bandage_cd", 20.0);ob.set_meta("will_bandage", false)
+					var wp: Vector3 = best.hips_pos();var wb: int = best.BN.hips
+					if best.wounds.size() > 0 and is_instance_valid(best.wounds[0].a):
+						wp = best.wounds[0].a.global_position;wb = best.wounds[0].bone
+					ob.eat_floor_t = maxf(ob.eat_floor_t, 0.6)
+					best.treat(wb, wp, (wp - best.hips_pos()).normalized() if wp.distance_to(best.hips_pos()) > 0.01 else Vector3.FORWARD)
+					ob._speak("Tady máš obvaz… bude to dobrý.", "idle")
+					msg("Kopie dala zraněnému obvaz…")
+		ob.set_meta("bandage_cd", maxf(0.0, ob.get_meta("bandage_cd", 0.0) - dt))
 		# Jednorázová reakce (hláška, leknutí) s cooldownem na stejný stav.
 		var key: String = "%d:%s" % [best.get_instance_id(), best_state]
 		if cd > 0.0 and ob.get_meta("react_key", "") == key: continue
@@ -1885,9 +1982,9 @@ func _process_clones(dt: float = 0.016) -> void :
 				msg("Kopie uhýbá před střevy druhé kopie…")
 			"hurt":
 				ob.set_meta("react_cd", 7.0)
-				ob.S.fear = maxf(ob.S.fear, 65.0);ob.S.cryT = maxf(ob.S.cryT, 2.5)
-				ob._speak("Au… to bolí i mě, prosím přestaň…", "scared")
-				msg("Kopie cítí bolest druhé kopie…")
+				ob.S.fear = maxf(ob.S.fear, 75.0);ob.S.cryT = maxf(ob.S.cryT, 2.5);ob.startle_t = 0.45
+				ob._speak("Au… to bolí i mě! Neboj se, jsem tady…", "scared")
+				msg("Kopie je vyděšená a utěšuje zraněnou kopii…")
 			"wc":
 				ob.set_meta("react_cd", 8.0);ob.S.blinkT = 0.16
 				ob._speak("Fuj… promiň, nedívám se! Hihi…", "idle")
