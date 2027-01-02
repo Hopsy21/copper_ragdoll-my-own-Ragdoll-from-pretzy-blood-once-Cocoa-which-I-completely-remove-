@@ -17,7 +17,7 @@ void vertex() {
 void fragment() {
 	vec3 c = mix(albedo.rgb, COLOR.rgb, use_vcol);
 	float n = sin(v_wpos.x * 210.0 + sin(v_wpos.y * 170.0) * 2.0) * sin(v_wpos.z * 190.0 + v_wpos.y * 80.0);
-	c *= 0.9 + 0.12 * n;
+	c *= mix(0.9 + 0.12 * n, 1.0, use_vcol);
 	float v = 1.0 - smoothstep(0.0, 0.08, abs(sin(v_wpos.x * 90.0 + 3.0 * sin(v_wpos.y * 60.0 + v_wpos.z * 40.0))));
 	c = mix(c, c * vec3(0.55, 0.25, 0.4), v * vein);
 	if (marble > 0.0) {
@@ -30,5 +30,8 @@ void fragment() {
 		c = mix(c, m, marble);
 	}
 	if (!FRONT_FACING) c *= 0.75;
+	// šťavnatý kreslený lesk: světlý okraj a trochu vlastního světla, ať orgány ve tmě nešednou
+	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
+	EMISSION = c * 0.16 * use_vcol + c * rim * 0.35 * use_vcol;
 	ALBEDO = c; ROUGHNESS = 0.22; SPECULAR = 0.6;
 }
