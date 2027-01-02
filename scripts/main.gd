@@ -1711,6 +1711,84 @@ func _copy_state(o) -> String:
 	if o.poop_t > 0.0 or o.pee_t > 0.0: return "wc"
 	return ""
 
+# Sdílená bolest: každá zbraň / újma, kterou zažije jeden Copper, bolí
+# úplně všechny ostatní. Sleduje se nárůst S.pain, takže to pokryje všechny
+# zdroje (hit(), kyselina, oheň, proud, pes, mlýnek, natahovani...) bez ohledu
+# na to, kde bolest nastavují. Přidaná bolest se rovnou zapíše do prev_pain
+# příjemce, takže se dál nešíří a nevzniká nekonečná smyčka.
+func _shared_pain(chars: Array, dt: float) -> void :
+	var hurt: Array = []
+	for ch in chars:
+		if not ch.has_meta("prev_pain"):
+			ch.set_meta("prev_pain", ch.S.pain);continue
+		var delta: float = ch.S.pain - ch.get_meta("prev_pain")
+		ch.set_meta("prev_pain", ch.S.pain)
+		if delta > 0.05 and not ch.S.dead:
+			hurt.append([ch, delta])
+	for pair in hurt:
+		_apply_shared_pain(chars, pair[0], pair[1], dt)
+
+# Okamžité sdílení z hit(): funguje i když je bolest zdroje už na maximu
+# a nárůst by jinak nebyl vidět. Spotřebuje nárůst zdroje, aby ho
+# _shared_pain příští snímek neposlal podruhé.
+func _share_pain_amount(src, delta: float) -> void :
+	if delta <= 0.05 or src.S.dead: return
+	src.set_meta("prev_pain", src.S.pain)
+	var chars: Array = []
+	for ch in [copper] + clones:
+		if is_instance_valid(ch) and not ch.minced: chars.append(ch)
+	if chars.size() < 2: return
+	_apply_shared_pain(chars, src, delta, 0.016)
+
+func _apply_shared_pain(chars: Array, src, delta: float, dt: float) -> void :
+	for ob in chars:
+		if ob == src or ob.S.dead: continue
+		ob.S.pain = minf(110.0, ob.S.pain + delta)
+		ob.set_meta("prev_pain", ob.S.pain)
+		ob.S.fear = minf(100.0, ob.S.fear + delta * 0.6)
+		ob.S.hitT = maxf(ob.S.hitT, 0.3)
+		ob.flinch_t = maxf(ob.flinch_t, 0.4)
+		if delta > 4.0:
+			ob.S.cryT = maxf(ob.S.cryT, minf(6.0, delta * 0.25))
+			ob.S.walkPause = maxf(ob.S.walkPause, 1.5)
+		var cd: float = maxf(0.0, ob.get_meta("shared_cd", 0.0) - dt)
+		if delta > 4.0 and cd <= 0.0 and not ob.S.ragdoll:
+			ob.set_meta("shared_cd", 3.0)
+			ob.pain_sound()
+			ob._speak("Au! To bolí i mě!", "pain")
+		else:
+			ob.set_meta("shared_cd", cd)
+		if ob.S.pain >= 100.0 and ob.S.faintT <= 0.0 and ob.S.dyingT <= 0.0 and not ob.S.ragdoll:
+			ob.S.faintT = 5.0;ob.stats.fainted = true
+			msg("Sdílená bolest ho složila!")
+			ob.say("faint", true);ob.ragdoll_on()
+
+# Kopie nesmí chodit skrz sebe: těla se vzájemně odtlačují na minimální
+# vzdálenost. Ležící / ragdoll / mrtvý Copper se neposouvá, uhne ten, kdo chodí.
+func _separate_coppers(chars: Array) -> void :
+	var min_d: = 0.42
+	for i in chars.size():
+		for j in range(i + 1, chars.size()):
+			var a = chars[i];var b = chars[j]
+			var pa: Vector3 = a.global_position;var pb: Vector3 = b.global_position
+			var diff: Vector3 = pb - pa;diff.y = 0.0
+			var d: float = diff.length()
+			if d >= min_d: continue
+			var dir: Vector3 = diff / d if d > 0.001 else Vector3.RIGHT.rotated(Vector3.UP, float(i * 2 + j))
+			var push: float = min_d - d
+			var a_free: bool = not a.S.ragdoll and not a.S.dead and not a.S.held
+			var b_free: bool = not b.S.ragdoll and not b.S.dead and not b.S.held
+			if a_free and b_free:
+				a.global_position -= dir * push * 0.5
+				b.global_position += dir * push * 0.5
+			elif a_free:
+				a.global_position -= dir * push
+			elif b_free:
+				b.global_position += dir * push
+			for ch in [a, b]:
+				ch.global_position.x = clampf(ch.global_position.x, -2.5, 2.5)
+				ch.global_position.z = clampf(ch.global_position.z, -2.5, 2.0)
+
 func _process_clones(dt: float = 0.016) -> void :
 	for cl in clones:
 		if is_instance_valid(cl) and cl.S.dead and not cl.has_meta("counted"):
@@ -1720,6 +1798,8 @@ func _process_clones(dt: float = 0.016) -> void :
 	for ch in [copper] + clones:
 		if is_instance_valid(ch) and not ch.minced: chars.append(ch)
 	if chars.size() < 2: return
+	_shared_pain(chars, dt)
+	_separate_coppers(chars)
 	for ob in chars:
 		var cd: float = maxf(0.0, ob.get_meta("react_cd", 0.0) - dt);ob.set_meta("react_cd", cd)
 		ob.set_meta("acid_hit_t", maxf(0.0, ob.get_meta("acid_hit_t", 0.0) - dt))
