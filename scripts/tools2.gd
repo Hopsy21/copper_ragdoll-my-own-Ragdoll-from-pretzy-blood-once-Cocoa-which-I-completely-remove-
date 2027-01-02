@@ -287,6 +287,8 @@ var dog_t: = 0.0
 var dog_bite: = 0.0
 var dog_meal: RigidBody3D
 var dog_ate: = 0
+var dog_scare_t: = 0.0
+var dog_victim = null
 func _toggle_dog() -> void :
 	if dog:
 		dog.queue_free();dog = null;main.msg("Pes pryč");return
@@ -310,24 +312,39 @@ func _toggle_dog() -> void :
 func _process_dog(dt: float) -> void :
 	if not dog: return
 	dog_t += dt
+	dog_scare_t = maxf(0.0, dog_scare_t - dt)
 	var ch = main.copper
+	# Pes útočí na nejbližšího Coppera (originál i kopii).
+	var bd: = 999.0
+	for c in [main.copper] + main.clones:
+		if is_instance_valid(c) and not c.minced:
+			var dd: float = dog.global_position.distance_to(c.hips_pos())
+			if dd < bd: bd = dd;ch = c
+	dog_victim = ch
 	var tgt: Vector3
-	if dog_meal and is_instance_valid(dog_meal):
+	if dog_scare_t > 0.0:
+		# Odehnaný druhou kopií: utíká pryč od oběti.
+		var away: Vector3 = dog.global_position - ch.hips_pos();away.y = 0
+		if away.length() < 0.01: away = Vector3.LEFT
+		tgt = dog.global_position + away.normalized() * 2.0
+	elif dog_meal and is_instance_valid(dog_meal):
 		tgt = dog_meal.global_position
 	elif is_instance_valid(ch) and not ch.minced:
 		tgt = ch.hips_pos() if ch.S.ragdoll else ch.global_position
+		if bd < 1.6:
+			ch.set_meta("dog_attack_t", 2.0);ch.set_meta("dog_pos", dog.global_position)
 	else:
 		tgt = Vector3(sin(dog_t * 0.4) * 1.5, 0, cos(dog_t * 0.3) * 1.5)
 	var to: = Vector3(tgt.x - dog.global_position.x, 0, tgt.z - dog.global_position.z)
 	var d: = to.length()
-	var moving: = d > 0.42
-	if moving: dog.global_position += to.normalized() * min(d, 1.5 * dt)
+	var moving: = d > 0.42 or dog_scare_t > 0.0
+	if moving: dog.global_position += to.normalized() * min(d, (2.6 if dog_scare_t > 0.0 else 1.5) * dt)
 	if d > 0.05: dog.rotation.y = lerp_angle(dog.rotation.y, atan2(to.x, to.z), 0.2)
 	for i in dog_legs.size(): dog_legs[i].rotation.x = (0.6 * sin(dog_t * 14.0 + (PI if i % 3 == 0 else 0.0))) if moving else 0.0
 	var tl: Node3D = dog.get_node_or_null("tail")
 	if tl: tl.rotation.z = 0.6 * sin(dog_t * 18.0)
 	dog_head.rotation.x = 0.0
-	if moving: return
+	if moving or dog_scare_t > 0.0: return
 
 	dog_bite -= dt
 	dog_head.rotation.x = 0.35 + 0.25 * absf(sin(dog_t * 14.0))

@@ -1703,9 +1703,12 @@ func _spawn_clone(pos: Vector2) -> void :
 func _copy_state(o) -> String:
 	if o.S.dead: return "dead"
 	if o.guts_out > 0 or o.belly_hole != null: return "guts"
+	if o.get_meta("acid_hit_t", 0.0) > 0.0: return "acid"
+	if o.get_meta("dog_attack_t", 0.0) > 0.0: return "dog"
 	if o.S.knockT > 0.3 or o.S.fell or (o.S.ragdoll and not o.S.held): return "fall"
 	if o.S.cryT > 0.8: return "cry"
 	if o.S.pain > 50.0: return "hurt"
+	if o.poop_t > 0.0 or o.pee_t > 0.0: return "wc"
 	return ""
 
 func _process_clones(dt: float = 0.016) -> void :
@@ -1719,6 +1722,8 @@ func _process_clones(dt: float = 0.016) -> void :
 	if chars.size() < 2: return
 	for ob in chars:
 		var cd: float = maxf(0.0, ob.get_meta("react_cd", 0.0) - dt);ob.set_meta("react_cd", cd)
+		ob.set_meta("acid_hit_t", maxf(0.0, ob.get_meta("acid_hit_t", 0.0) - dt))
+		ob.set_meta("dog_attack_t", maxf(0.0, ob.get_meta("dog_attack_t", 0.0) - dt))
 		var comfort_t: float = maxf(0.0, ob.get_meta("comfort_t", 0.0) - dt);ob.set_meta("comfort_t", comfort_t)
 		if comfort_t <= 0.0 and ob.rage_t <= 0.0 and ob.get_meta("comforting", false):
 			ob.set_meta("comforting", false);ob.chase_on = false
@@ -1749,6 +1754,31 @@ func _process_clones(dt: float = 0.016) -> void :
 			# Jde k němu utěšit / pomoct mu vstát.
 			ob.set_meta("comfort_t", 2.5);ob.set_meta("comforting", true)
 			ob.chase_on = true;ob.chase = Vector3(tp.x, 0, tp.z)
+		if best_state == "wc":
+			# Dívá se pryč a couvá od něj, je mu to trapné / smrdí to.
+			var away: Vector3 = ob.hips_pos() - tp;away.y = 0
+			if away.length() < 0.01: away = Vector3.RIGHT
+			ob.noise_p = ob.hips_pos() + away.normalized() * 2.0 + Vector3.UP * 0.25;ob.noise_t = maxf(ob.noise_t, 1.2)
+			if best_d < 1.1:
+				ob.set_meta("comfort_t", 1.5);ob.set_meta("comforting", true)
+				ob.chase_on = true;ob.chase = ob.global_position + away.normalized() * 0.8
+			ob.happy_t = maxf(ob.happy_t, 0.4)
+		elif best_state == "acid":
+			# Brání kopii: dívá se na hráče/kameru, kryje se a jde ke kopii.
+			ob.noise_p = cam.global_position;ob.noise_t = maxf(ob.noise_t, 1.2)
+			ob.guard_t = maxf(ob.guard_t, 1.2);ob.S.fear = maxf(ob.S.fear, 80.0)
+			if best_d > 0.55:
+				ob.set_meta("comfort_t", 2.5);ob.set_meta("comforting", true)
+				ob.chase_on = true;ob.chase = Vector3(tp.x, 0, tp.z)
+		elif best_state == "dog":
+			# Žene psa pryč od kopie a chrání ji.
+			var dogpos: Vector3 = best.get_meta("dog_pos", tp)
+			ob.noise_p = dogpos + Vector3.UP * 0.3;ob.noise_t = maxf(ob.noise_t, 1.2)
+			ob.guard_t = maxf(ob.guard_t, 1.2);ob.S.fear = maxf(ob.S.fear, 75.0)
+			ob.set_meta("comfort_t", 2.5);ob.set_meta("comforting", true)
+			ob.chase_on = true;ob.chase = Vector3(dogpos.x, 0, dogpos.z)
+			if ob.hips_pos().distance_to(dogpos) < 1.6 and tools2.dog:
+				tools2.dog_scare_t = maxf(tools2.dog_scare_t, 2.5)
 		if best_state == "cry" and best_d <= 0.85:
 			# Už je u něj: utěšuje, pláč i strach pomalu ustupují.
 			best.S.cryT = maxf(0.0, best.S.cryT - dt * 0.6)
@@ -1778,6 +1808,20 @@ func _process_clones(dt: float = 0.016) -> void :
 				ob.S.fear = maxf(ob.S.fear, 65.0);ob.S.cryT = maxf(ob.S.cryT, 2.5)
 				ob._speak("Au… to bolí i mě, prosím přestaň…", "scared")
 				msg("Kopie cítí bolest druhé kopie…")
+			"wc":
+				ob.set_meta("react_cd", 8.0);ob.S.blinkT = 0.16
+				ob._speak("Fuj… promiň, nedívám se! Hihi…", "idle")
+				msg("Kopie se odvrací, druhá je na WC…")
+			"acid":
+				ob.set_meta("react_cd", 6.0);ob.startle_t = 0.45
+				ob.S.fear = maxf(ob.S.fear, 85.0);ob.S.cryT = maxf(ob.S.cryT, 2.0)
+				ob._speak("Přestaň! Nepolívaj ho kyselinou, prosím!", "scared", "n_help")
+				msg("Kopie brání druhou před kyselinou…")
+			"dog":
+				ob.set_meta("react_cd", 6.0);ob.startle_t = 0.45
+				ob.S.fear = maxf(ob.S.fear, 80.0)
+				ob._speak("Kšá! Nech ho být, pejsku, běž pryč!", "scared", "n_help")
+				msg("Kopie žene psa pryč od druhé kopie…")
 			"dead":
 				ob.set_meta("react_cd", 14.0);ob.startle_t = 0.5
 				ob.S.fear = 100.0;ob.S.cryT = maxf(ob.S.cryT, 6.0)

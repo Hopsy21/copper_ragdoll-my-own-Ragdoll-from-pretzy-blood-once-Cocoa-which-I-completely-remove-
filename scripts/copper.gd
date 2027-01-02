@@ -3241,6 +3241,7 @@ func _update_poop(dt: float) -> void :
 
 
 func acid(b: int, point: Vector3, normal: Vector3, dt: float) -> void :
+	set_meta("acid_hit_t", 2.0)
 	var o: = _owner_bone(b)
 	if o < 0 or is_severed(o): return
 	acid_t[o] = acid_t.get(o, 0.0) + dt
